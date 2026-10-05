@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLOWFORGE | Safer merges for student dev teams</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+
+<header class="navbar">
+    <div class="container">
+        <a class="brand" th:href="@{/}">FLOWFORGE</a>
+        <nav>
+            <ul>
+                <li><a href="#features">Features</a></li>
+                <li><a href="#roles">Roles</a></li>
+            </ul>
+        </nav>
+        <a class="btn btn-primary btn-sm nav-spacer" th:href="@{/login}">Log in</a>
+    </div>
+</header>
+
+<main>
+    <div class="container">
+
+        <section class="hero-split">
+            <div>
+                <h1>Merge with confidence, not crossed fingers.</h1>
+                <p class="lead">FLOWFORGE checks every pull request for conflicts and overwrite risks before it reaches main, so one push never erases a teammate's work.</p>
+                <div class="row">
+                    <a class="btn btn-primary" th:href="@{/login}">Log in to your team</a>
+                    <a class="btn" href="#features">See what it does</a>
+                </div>
+            </div>
+
+            <div class="check-panel" aria-label="Example merge check">
+                <div class="check-head">
+                    <span class="branch-flow">
+                        <span class="branch-name">feature/login-form</span> into <span class="branch-name">main</span>
+                    </span>
+                    <span class="badge badge-danger">Merge blocked</span>
+                </div>
+                <div class="check-row">
+                    <span class="mono">UserService.java</span>
+                    <span class="badge badge-danger">Overwrites another developer</span>
+                </div>
+                <div class="check-row">
+                    <span class="mono">login.html</span>
+                    <span class="badge badge-warning">Edited on both branches</span>
+                </div>
+                <div class="check-row">
+                    <span class="mono">README.md</span>
+                    <span class="badge badge-success">No conflict</span>
+                </div>
+                <div class="check-foot">Both authors have been notified. The Team Lead can merge once the issues are resolved.</div>
+            </div>
+        </section>
+
+        <section class="home-section" id="features">
+            <h2>Everything your team needs to share one codebase</h2>
+            <div class="grid">
+                <div class="card">
+                    <h3>Repositories</h3>
+                    <p class="text-muted">Create, update and archive repositories linked to GitHub, and set who can do what.</p>
+                </div>
+                <div class="card">
+                    <h3>Branches</h3>
+                    <p class="text-muted">Names are checked against your convention, and protected branches like main block direct and force pushes.</p>
+                </div>
+                <div class="card">
+                    <h3>Pull requests and merge checks</h3>
+                    <p class="text-muted">Changed files from both branches are compared, and risky merges are held back until they are fixed.</p>
+                </div>
+                <div class="card">
+                    <h3>Dashboard</h3>
+                    <p class="text-muted">See commits, contributions and the branch and merge graph without reading a text log.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="home-section" id="roles">
+            <h2>Built for two roles</h2>
+            <div class="grid">
+                <div class="card">
+                    <h3>Developer</h3>
+                    <ul>
+                        <li>Create branches</li>
+                        <li>Open pull requests</li>
+                        <li>Get notified about conflicts</li>
+                        <li>View the dashboard and activity log</li>
+                    </ul>
+                </div>
+                <div class="card">
+                    <h3>Team Lead</h3>
+                    <ul>
+                        <li>Everything a Developer can do</li>
+                        <li>Manage repositories and member roles</li>
+                        <li>Set branch protection rules</li>
+                        <li>Approve merges and generate reports</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+    </div>
+</main>
+
+<footer>
+    <div class="container">FLOWFORGE &copy; 2026</div>
+</footer>
+
+</body>
+</html>
