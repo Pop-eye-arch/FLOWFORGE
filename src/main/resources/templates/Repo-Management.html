@@ -1,10 +1,187 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">    <title>REPOSITORY MANAGER</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Repositories | FLOWFORGE</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
 </head>
 <body>
+
+<header class="navbar">
+    <div class="container">
+        <a class="brand" th:href="@{/dashboard}">FLOWFORGE</a>
+        <nav>
+            <ul>
+                <li><a th:href="@{/dashboard}">Dashboard</a></li>
+                <li><a th:href="@{/repos}" style="color: var(--accent); font-weight: 600;">Repositories</a></li>
+                <li><a th:href="@{/branches}">Branches</a></li>
+                <li><a th:href="@{/pulls}">Pull Requests</a></li>
+            </ul>
+        </nav>
+        <div class="nav-spacer row" style="align-items: center; gap: 1rem;">
+            <span class="mono" style="font-size: 0.85rem; color: var(--text-muted);" th:if="${currentUser != null}">
+                <strong style="color: var(--text);" th:text="${currentUser.username}">user</strong>
+                <span class="badge" th:classappend="${currentUser.role != null && currentUser.role.name() == 'TEAM_LEAD' ? 'badge-protected' : 'badge-default'}"
+                      th:text="${currentUser.role}">DEVELOPER</span>
+            </span>
+            <a class="btn btn-sm btn-danger" th:href="@{/logout}">Log out</a>
+        </div>
+    </div>
+</header>
+
+<main>
+    <div class="container">
+
+        <div class="page-header row between" style="align-items: flex-start; margin-top: 1.5rem;">
+            <div>
+                <h1>Repositories</h1>
+                <p class="subtitle">Create and manage repositories, team roles, and repository settings.</p>
+            </div>
+            <a href="#new-repo" class="btn btn-primary btn-sm">+ New Repository</a>
+        </div>
+
+        <div class="alert alert-success" th:if="${successMessage}" role="status" th:text="${successMessage}"></div>
+        <div class="alert alert-error" th:if="${errorMessage}" role="alert" th:text="${errorMessage}"></div>
+
+        <div class="grid" style="grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: start;">
+
+            <!-- Left: Repositories List -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+
+                <div class="empty-state card" th:if="${#lists.isEmpty(repos)}">
+                    <h3>No repositories available</h3>
+                    <p class="text-muted">You do not have access to any repositories yet. Use the form to create your first repository.</p>
+                </div>
+
+                <div class="card" th:each="repo : ${repos}">
+                    <div class="card-header row between" style="align-items: flex-start;">
+                        <div>
+                            <div class="row" style="align-items: center; gap: 0.5rem;">
+                                <h3 style="margin: 0;" th:text="${repo.repoName}">repo-name</h3>
+                                <span class="badge badge-warning" th:if="${repo.isArchived}">Archived</span>
+                                <span class="badge badge-default mono" th:text="'default: ' + ${repo.defaultBranch}">default: main</span>
+                            </div>
+                            <p class="meta" style="margin-top: 0.25rem;" th:if="${repo.repoDescription}" th:text="${repo.repoDescription}">description</p>
+                            <p class="meta mono" style="font-size: 0.8rem; margin: 0.25rem 0;" th:text="${repo.repoUrl}">https://github.com/...</p>
+                        </div>
+
+                        <div class="row" style="gap: 0.5rem; align-items: center;">
+                            <a class="btn btn-sm" th:href="@{/branches(repoId=${repo.repoId})}">Branches</a>
+                            <a class="btn btn-sm" th:href="@{/pulls(repoId=${repo.repoId})}">Pull Requests</a>
+
+                            <!-- Archive / Unarchive Form -->
+                            <form th:if="${!repo.isArchived}" th:action="@{/repos/{id}/archive(id=${repo.repoId})}" method="post">
+                                <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Archive this repository?')">Archive</button>
+                            </form>
+                            <form th:if="${repo.isArchived}" th:action="@{/repos/{id}/unarchive(id=${repo.repoId})}" method="post">
+                                <button type="submit" class="btn btn-sm btn-success">Unarchive</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Members Section for this Repo -->
+                    <div style="margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem;">
+                        <div class="row between" style="align-items: center; margin-bottom: 0.75rem;">
+                            <h4 style="margin: 0; font-size: 0.95rem;">Collaborators & Permissions</h4>
+                            <span class="meta" style="font-size: 0.8rem;">
+                                Owner: <strong th:text="${repo.owner != null ? repo.owner.username : 'None'}">owner</strong>
+                            </span>
+                        </div>
+
+                        <!-- Existing Members List -->
+                        <div class="table-wrap" th:if="${repoMembers[repo.repoId] != null and !#lists.isEmpty(repoMembers[repo.repoId])}">
+                            <table>
+                                <thead>
+                                <tr>
+                                    <th>User</th>
+                                    <th>Email</th>
+                                    <th>Repository Role</th>
+                                    <th>Action</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="member : ${repoMembers[repo.repoId]}">
+                                    <td>
+                                        <strong th:text="${member.user.username}">username</strong>
+                                        <span class="badge badge-default" style="font-size: 0.7rem;" th:if="${repo.owner != null and repo.owner.id == member.user.id}">Owner</span>
+                                    </td>
+                                    <td class="meta" th:text="${member.user.email}">user@email.com</td>
+                                    <td>
+                                        <span class="badge"
+                                              th:classappend="${member.role.name() == 'OWNER' ? 'badge-protected' : (member.role.name() == 'MAINTAINER' ? 'badge-open' : 'badge-default')}"
+                                              th:text="${member.role}">CONTRIBUTOR</span>
+                                    </td>
+                                    <td>
+                                        <form th:if="${repo.owner == null or repo.owner.id != member.user.id}"
+                                              th:action="@{/repos/{id}/members/{memberId}/remove(id=${repo.repoId}, memberId=${member.id})}"
+                                              method="post">
+                                            <button type="submit" class="btn btn-sm btn-danger" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="return confirm('Remove collaborator?')">Remove</button>
+                                        </form>
+                                        <span class="meta" style="font-size: 0.75rem;" th:if="${repo.owner != null and repo.owner.id == member.user.id}">Permanent</span>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Add Member Form -->
+                        <form th:action="@{/repos/{id}/members/add(id=${repo.repoId})}" method="post" style="margin-top: 1rem;">
+                            <div class="row" style="gap: 0.5rem; align-items: flex-end;">
+                                <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                                    <label style="font-size: 0.8rem;">Add Team Member</label>
+                                    <select name="username" required>
+                                        <option value="" disabled selected>Select user...</option>
+                                        <option th:each="u : ${allUsers}" th:value="${u.username}" th:text="${u.username} + ' (' + ${u.role} + ')'">user</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="width: 140px; margin-bottom: 0;">
+                                    <label style="font-size: 0.8rem;">Role</label>
+                                    <select name="role">
+                                        <option value="CONTRIBUTOR" selected>CONTRIBUTOR</option>
+                                        <option value="MAINTAINER">MAINTAINER</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+                            </div>
+                        </form>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- Right: Create Repository Form -->
+            <div id="new-repo" class="card" style="position: sticky; top: 1.5rem;">
+                <h3 style="margin-top: 0;">Create Repository</h3>
+                <p class="text-muted" style="font-size: 0.85rem;">Initialize a new project repository with default branch protection.</p>
+
+                <form th:action="@{/repos/create}" method="post">
+                    <div class="form-group">
+                        <label for="repoName">Repository Name</label>
+                        <input type="text" id="repoName" name="repoName" required placeholder="e.g. backend-api">
+                    </div>
+                    <div class="form-group">
+                        <label for="repoDescription">Description</label>
+                        <textarea id="repoDescription" name="repoDescription" rows="2" placeholder="Brief project summary"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="repoUrl">Git Repository URL</label>
+                        <input type="text" id="repoUrl" name="repoUrl" required placeholder="https://github.com/flowforge/repo">
+                    </div>
+                    <div class="form-group">
+                        <label for="defaultBranch">Default Branch</label>
+                        <input type="text" id="defaultBranch" name="defaultBranch" value="main" required>
+                        <div class="form-hint">The default branch will be created as PROTECTED automatically.</div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Create Repository</button>
+                </form>
+            </div>
+
+        </div>
+
+    </div>
+</main>
 
 </body>
 </html>

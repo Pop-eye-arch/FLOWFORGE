@@ -1,11 +1,251 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DASHBOARD</title>
+    <title>Dashboard | FLOWFORGE</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
 </head>
 <body>
+
+<header class="navbar">
+    <div class="container">
+        <a class="brand" th:href="@{/dashboard}">FLOWFORGE</a>
+        <nav>
+            <ul>
+                <li><a th:href="@{/dashboard}" style="color: var(--accent); font-weight: 600;">Dashboard</a></li>
+                <li><a th:href="@{/repos}">Repositories</a></li>
+                <li><a th:href="@{/branches}">Branches</a></li>
+                <li><a th:href="@{/pulls}">Pull Requests</a></li>
+            </ul>
+        </nav>
+        <div class="nav-spacer row" style="align-items: center; gap: 1rem;">
+            <span class="mono" style="font-size: 0.85rem; color: var(--text-muted);" th:if="${currentUser != null}">
+                <strong style="color: var(--text);" th:text="${currentUser.username}">user</strong>
+                <span class="badge" th:classappend="${currentUser.role != null && currentUser.role.name() == 'TEAM_LEAD' ? 'badge-protected' : 'badge-default'}"
+                      th:text="${currentUser.role}">DEVELOPER</span>
+            </span>
+            <a class="btn btn-sm btn-danger" th:href="@{/logout}">Log out</a>
+        </div>
+    </div>
+</header>
+
+<main>
+    <div class="container">
+
+        <div class="page-header row between" style="align-items: flex-start; margin-top: 1.5rem;">
+            <div>
+                <h1>Team Dashboard</h1>
+                <p class="subtitle" th:if="${currentUser != null}">
+                    Logged in as <strong th:text="${currentUser.username}">developer</strong> (<span th:text="${currentUser.email}">email</span>)
+                </p>
+            </div>
+            <div class="row" style="gap: 0.5rem;">
+                <a class="btn btn-primary btn-sm" th:href="@{/repos}">+ New Repository</a>
+                <a class="btn btn-sm" th:href="@{/pulls}">+ New Pull Request</a>
+            </div>
+        </div>
+
+        <div class="alert alert-success" th:if="${successMessage}" role="status" th:text="${successMessage}"></div>
+        <div class="alert alert-error" th:if="${errorMessage}" role="alert" th:text="${errorMessage}"></div>
+
+        <!-- Metric Stat Cards -->
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 2rem;">
+            <div class="card stat">
+                <div class="value" th:text="${repoCount}">0</div>
+                <div class="label">Accessible Repositories</div>
+            </div>
+            <div class="card stat">
+                <div class="value" th:text="${branchCount}">0</div>
+                <div class="label">Tracked Branches</div>
+            </div>
+            <div class="card stat">
+                <div class="value" style="color: var(--warning);" th:text="${openPrCount}">0</div>
+                <div class="label">Open Pull Requests</div>
+            </div>
+            <div class="card stat">
+                <div class="value" style="color: var(--accent);" th:text="${unreadCount}">0</div>
+                <div class="label">Unread Notifications</div>
+            </div>
+        </div>
+
+        <!-- 2 Column Content Layout -->
+        <div class="grid" style="grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: start;">
+
+            <!-- Main Left: Repositories & Recent PRs -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+
+                <!-- Active Repositories Section -->
+                <div class="card">
+                    <div class="card-header row between" style="align-items: center;">
+                        <h3 style="margin: 0;">Repositories</h3>
+                        <a th:href="@{/repos}" class="btn btn-sm">View all</a>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(repos)}">
+                        <p class="text-muted">No repositories found. Create your first repository to get started.</p>
+                        <a class="btn btn-primary btn-sm" th:href="@{/repos}">Create Repository</a>
+                    </div>
+
+                    <div class="table-wrap" th:if="${!#lists.isEmpty(repos)}">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>Repository</th>
+                                <th>Branches</th>
+                                <th>Default Branch</th>
+                                <th>Actions</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="repo : ${repos}">
+                                <td>
+                                    <div>
+                                        <a th:href="@{/branches(repoId=${repo.repoId})}" style="font-weight: 600;" th:text="${repo.repoName}">repo-name</a>
+                                        <span class="badge badge-warning" th:if="${repo.isArchived}">Archived</span>
+                                    </div>
+                                    <div class="meta" th:text="${repo.repoDescription != null ? repo.repoDescription : repo.repoUrl}">desc</div>
+                                </td>
+                                <td>
+                                    <span th:text="${repo.branches != null ? repo.branches.size() : 0}">0</span> branches
+                                </td>
+                                <td>
+                                    <span class="mono branch-name" th:text="${repo.defaultBranch}">main</span>
+                                </td>
+                                <td>
+                                    <div class="row" style="gap: 0.35rem;">
+                                        <a class="btn btn-sm" th:href="@{/branches(repoId=${repo.repoId})}">Branches</a>
+                                        <a class="btn btn-sm" th:href="@{/pulls(repoId=${repo.repoId})}">PRs</a>
+                                    </div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Recent Pull Requests -->
+                <div class="card">
+                    <div class="card-header row between" style="align-items: center;">
+                        <h3 style="margin: 0;">Recent Pull Requests</h3>
+                        <a th:href="@{/pulls}" class="btn btn-sm">View PRs</a>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(recentPRs)}">
+                        <p class="text-muted">No pull requests have been submitted yet.</p>
+                        <a class="btn btn-primary btn-sm" th:href="@{/pulls}">Open a PR</a>
+                    </div>
+
+                    <div class="table-wrap" th:if="${!#lists.isEmpty(recentPRs)}">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Repository</th>
+                                <th>Branches</th>
+                                <th>Status</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="pr : ${recentPRs}">
+                                <td>
+                                    <a th:href="@{/pulls(repoId=${pr.repo.repoId}, prId=${pr.pullRequestId})}"
+                                       style="font-weight: 600;">
+                                        <span class="pr-number mono" th:text="'#' + ${pr.pullRequestId}">#1</span>
+                                        <span th:text="${pr.title}">PR Title</span>
+                                    </a>
+                                    <div class="meta">by <span th:text="${pr.createdBy != null ? pr.createdBy.username : 'unknown'}">author</span></div>
+                                </td>
+                                <td>
+                                    <span th:text="${pr.repo.repoName}">repo</span>
+                                </td>
+                                <td>
+                                    <span class="branch-flow" style="font-size: 0.85rem;">
+                                        <span class="branch-name" th:text="${pr.sourceBranch != null ? pr.sourceBranch.branchName : 'source'}">feat</span>
+                                        &rarr;
+                                        <span class="branch-name" th:text="${pr.targetBranch != null ? pr.targetBranch.branchName : 'target'}">main</span>
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge badge-open" th:if="${pr.status != null && pr.status.name() == 'OPEN'}">OPEN</span>
+                                    <span class="badge badge-merged" th:if="${pr.status != null && pr.status.name() == 'MERGED'}">MERGED</span>
+                                    <span class="badge badge-closed" th:if="${pr.status != null && pr.status.name() == 'CLOSED'}">CLOSED</span>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Right Sidebar: Notifications & Activity Log -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+
+                <!-- Notifications -->
+                <div class="card">
+                    <div class="card-header row between" style="align-items: center;">
+                        <h3 style="margin: 0;">
+                            Notifications
+                            <span class="badge badge-warning" th:if="${unreadCount > 0}" th:text="${unreadCount}">0</span>
+                        </h3>
+                        <form th:if="${unreadCount > 0}" th:action="@{/notifications/read-all}" method="post">
+                            <button type="submit" class="btn btn-sm" style="font-size: 0.75rem;">Clear All</button>
+                        </form>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(notifications)}">
+                        <p class="text-muted" style="margin: 0; font-size: 0.85rem;">No notifications right now.</p>
+                    </div>
+
+                    <ul class="list" th:if="${!#lists.isEmpty(notifications)}" style="margin: 0; padding: 0; list-style: none;">
+                        <li class="list-item" th:each="note : ${notifications}" style="padding: 0.75rem 1rem;">
+                            <div class="row between" style="align-items: flex-start;">
+                                <div style="flex: 1;">
+                                    <div style="font-size: 0.9rem;" th:styleappend="${!note.read ? 'font-weight: 600;' : 'color: var(--text-muted);'}" th:text="${note.message}">
+                                        Notification message
+                                    </div>
+                                    <div class="meta" th:text="${#temporals.format(note.createdAt, 'yyyy-MM-dd HH:mm')}">Time</div>
+                                </div>
+                                <form th:if="${!note.read}" th:action="@{/notifications/{id}/read(id=${note.notificationId})}" method="post">
+                                    <button type="submit" class="btn btn-sm" style="padding: 0.15rem 0.4rem; font-size: 0.75rem;">&check;</button>
+                                </form>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Activity Log -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 style="margin: 0;">Recent Activity</h3>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(activities)}">
+                        <p class="text-muted" style="margin: 0; font-size: 0.85rem;">No activity recorded yet.</p>
+                    </div>
+
+                    <ul class="list" th:if="${!#lists.isEmpty(activities)}" style="margin: 0; padding: 0; list-style: none;">
+                        <li class="list-item" th:each="act : ${activities}" style="padding: 0.75rem 1rem;">
+                            <div class="row between" style="align-items: center; margin-bottom: 0.2rem;">
+                                <span class="badge badge-default" style="font-size: 0.7rem;" th:text="${act.action}">ACTION</span>
+                                <span class="meta" style="font-size: 0.75rem;" th:text="${#temporals.format(act.createdAt, 'HH:mm:ss')}">Time</span>
+                            </div>
+                            <div style="font-size: 0.85rem;" th:text="${act.details}">Details</div>
+                            <div class="meta" style="font-size: 0.75rem;">
+                                by <span th:text="${act.user != null ? act.user.username : 'system'}">user</span>
+                                <span th:if="${act.repo != null}"> on <strong th:text="${act.repo.repoName}">repo</strong></span>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+</main>
 
 </body>
 </html>

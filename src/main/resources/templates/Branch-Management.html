@@ -1,11 +1,163 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BRANCH MANAGEMENT</title>
+    <title>Branches | FLOWFORGE</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
 </head>
 <body>
+
+<header class="navbar">
+    <div class="container">
+        <a class="brand" th:href="@{/dashboard}">FLOWFORGE</a>
+        <nav>
+            <ul>
+                <li><a th:href="@{/dashboard}">Dashboard</a></li>
+                <li><a th:href="@{/repos}">Repositories</a></li>
+                <li><a th:href="@{/branches}" style="color: var(--accent); font-weight: 600;">Branches</a></li>
+                <li><a th:href="@{/pulls}">Pull Requests</a></li>
+            </ul>
+        </nav>
+        <div class="nav-spacer row" style="align-items: center; gap: 1rem;">
+            <span class="mono" style="font-size: 0.85rem; color: var(--text-muted);" th:if="${currentUser != null}">
+                <strong style="color: var(--text);" th:text="${currentUser.username}">user</strong>
+                <span class="badge" th:classappend="${currentUser.role != null && currentUser.role.name() == 'TEAM_LEAD' ? 'badge-protected' : 'badge-default'}"
+                      th:text="${currentUser.role}">DEVELOPER</span>
+            </span>
+            <a class="btn btn-sm btn-danger" th:href="@{/logout}">Log out</a>
+        </div>
+    </div>
+</header>
+
+<main>
+    <div class="container">
+
+        <div class="page-header row between" style="align-items: flex-start; margin-top: 1.5rem;">
+            <div>
+                <h1>Branch Management</h1>
+                <p class="subtitle">Enforce naming rules and protect critical branches from direct overwrites.</p>
+            </div>
+            <div th:if="${selectedRepo != null}">
+                <a class="btn btn-sm" th:href="@{/pulls(repoId=${selectedRepo.repoId})}">View Pull Requests</a>
+            </div>
+        </div>
+
+        <div class="alert alert-success" th:if="${successMessage}" role="status" th:text="${successMessage}"></div>
+        <div class="alert alert-error" th:if="${errorMessage}" role="alert" th:text="${errorMessage}"></div>
+
+        <!-- Repository Selector Tabs / Dropdown -->
+        <div class="card" style="margin-bottom: 1.5rem; padding: 1rem 1.25rem;">
+            <form method="get" th:action="@{/branches}" class="row" style="align-items: center; gap: 1rem;">
+                <label for="repoSelect" style="font-weight: 600; font-size: 0.9rem; margin-bottom: 0;">Select Repository:</label>
+                <select id="repoSelect" name="repoId" onchange="this.form.submit()" style="max-width: 350px;">
+                    <option th:each="r : ${repos}"
+                            th:value="${r.repoId}"
+                            th:text="${r.repoName} + (${r.repoId == (selectedRepo != null ? selectedRepo.repoId : null)} ? ' (Current)' : '')"
+                            th:selected="${selectedRepo != null && r.repoId == selectedRepo.repoId}">
+                        Repo Name
+                    </option>
+                </select>
+                <span class="meta" th:if="${selectedRepo != null}">
+                    Default branch: <strong class="mono" th:text="${selectedRepo.defaultBranch}">main</strong>
+                </span>
+            </form>
+        </div>
+
+        <div class="empty-state card" th:if="${selectedRepo == null}">
+            <h3>No repository selected</h3>
+            <p class="text-muted">You have no repositories yet. Create a repository first before adding branches.</p>
+            <a class="btn btn-primary btn-sm" th:href="@{/repos}">Go to Repositories</a>
+        </div>
+
+        <div class="grid" style="grid-template-columns: 2fr 1fr; gap: 1.5rem; align-items: start;" th:if="${selectedRepo != null}">
+
+            <!-- Left: Branch List -->
+            <div class="card">
+                <div class="card-header row between" style="align-items: center;">
+                    <h3 style="margin: 0;">Branches in <span th:text="${selectedRepo.repoName}">repo</span></h3>
+                    <span class="meta" th:text="${#lists.size(branches)} + ' total branches'">0 total branches</span>
+                </div>
+
+                <div class="empty-state" th:if="${#lists.isEmpty(branches)}">
+                    <p class="text-muted">No branches found in this repository.</p>
+                </div>
+
+                <div class="table-wrap" th:if="${!#lists.isEmpty(branches)}">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Branch</th>
+                            <th>Status</th>
+                            <th>Created By</th>
+                            <th>Created</th>
+                            <th>Protection Rule</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="b : ${branches}">
+                            <td>
+                                <span class="mono branch-name" th:text="${b.branchName}">branch-name</span>
+                                <span class="badge badge-default" style="font-size: 0.7rem;" th:if="${b.branchName == selectedRepo.defaultBranch}">Default</span>
+                            </td>
+                            <td>
+                                <span class="badge badge-protected" th:if="${b.status.name() == 'PROTECTED'}">PROTECTED</span>
+                                <span class="badge badge-open" th:if="${b.status.name() == 'ACTIVE'}">ACTIVE</span>
+                                <span class="badge badge-warning" th:if="${b.status.name() == 'ARCHIVED'}">ARCHIVED</span>
+                            </td>
+                            <td>
+                                <span class="meta" th:text="${b.createdBy != null ? b.createdBy.username : 'system'}">author</span>
+                            </td>
+                            <td>
+                                <span class="meta" th:text="${#temporals.format(b.createdAt, 'yyyy-MM-dd')}">Date</span>
+                            </td>
+                            <td>
+                                <form th:action="@{/branches/{id}/toggle-protect(id=${b.branchId}, repoId=${selectedRepo.repoId})}" method="post">
+                                    <button type="submit"
+                                            class="btn btn-sm"
+                                            th:classappend="${b.status.name() == 'PROTECTED' ? 'btn-danger' : 'btn-primary'}"
+                                            th:disabled="${b.branchName == selectedRepo.defaultBranch && b.status.name() == 'PROTECTED'}"
+                                            th:title="${b.branchName == selectedRepo.defaultBranch ? 'Default branch must remain protected' : ''}">
+                                        <span th:if="${b.status.name() == 'PROTECTED'}">Unprotect</span>
+                                        <span th:if="${b.status.name() != 'PROTECTED'}">Protect</span>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Right: Create Branch Form -->
+            <div class="card" style="position: sticky; top: 1.5rem;">
+                <h3 style="margin-top: 0;">Create Branch</h3>
+                <p class="text-muted" style="font-size: 0.85rem;">Branch names should follow conventions such as <code>feature/*</code>, <code>bugfix/*</code>, or <code>release/*</code>.</p>
+
+                <form th:action="@{/branches/create}" method="post">
+                    <input type="hidden" name="repoId" th:value="${selectedRepo.repoId}">
+
+                    <div class="form-group">
+                        <label for="branchName">Branch Name</label>
+                        <input type="text" id="branchName" name="branchName" required placeholder="e.g. feature/user-profile">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="status">Initial Status</label>
+                        <select id="status" name="status">
+                            <option value="ACTIVE" selected>ACTIVE (Direct commits allowed)</option>
+                            <option value="PROTECTED">PROTECTED (Merges require PR)</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Create Branch</button>
+                </form>
+            </div>
+
+        </div>
+
+    </div>
+</main>
 
 </body>
 </html>
