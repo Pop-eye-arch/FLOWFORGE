@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: flowforge
+    runtime: docker
+    plan: free
+    region: oregon
+    envVars:
+      - key: PORT
+        value: 8080
+      # By default, uses the 'demo' profile (in-memory H2 database) for zero-setup 100% free hosting on Render.
+      # If you connect an external MySQL database (e.g. Aiven or TiDB Cloud), change this to 'default' and add:
+      # SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo

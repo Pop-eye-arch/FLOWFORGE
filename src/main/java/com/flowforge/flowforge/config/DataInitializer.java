@@ -40,25 +40,25 @@ public class DataInitializer implements CommandLineRunner {
             return;
         }
 
-        // 1. Seed demo Team Lead
+
         User teamLead = new User(
                 "teamlead",
                 "lead@flowforge.dev",
-                passwordEncoder.encode("Password123!"),
+                passwordEncoder.encode("Password123"),
                 SystemRole.TEAM_LEAD
         );
         teamLead = userRepository.save(teamLead);
 
-        // 2. Seed demo Developer
+
         User developer = new User(
                 "developer",
                 "dev@flowforge.dev",
-                passwordEncoder.encode("Password123!"),
+                passwordEncoder.encode("Password123"),
                 SystemRole.DEVELOPER
         );
         developer = userRepository.save(developer);
 
-        // 3. Seed demo repository
+
         Repo repo = repoService.createRepo(
                 "FLOWFORGE-Core",
                 "University project collaboration & merge-check system",
@@ -67,10 +67,10 @@ public class DataInitializer implements CommandLineRunner {
                 teamLead
         );
 
-        // 4. Add developer as contributor
+
         repoService.addMember(repo.getRepoId(), developer.getUsername(), RepositoryRole.CONTRIBUTOR, teamLead);
 
-        // 5. Create demo branches
+
         Branch featureBranch = branchService.createBranch(
                 repo.getRepoId(),
                 "feature/login-flow",
@@ -85,7 +85,7 @@ public class DataInitializer implements CommandLineRunner {
                 developer
         );
 
-        // 6. Create demo Pull Request
+
         Branch targetBranch = branchService.getBranchesByRepo(repo).stream()
                 .filter(b -> b.getBranchName().equals(repo.getDefaultBranch()))
                 .findFirst()
@@ -100,7 +100,7 @@ public class DataInitializer implements CommandLineRunner {
                 developer
         );
 
-        // 7. Seed welcome notifications
+
         notificationService.notify(developer,
                 "Welcome to FlowForge!",
                 "You have been added to 'FLOWFORGE-Core' as a Contributor.",
