@@ -8,8 +8,11 @@ import com.flowforge.flowforge.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class RepoService {
@@ -108,31 +111,52 @@ public class RepoService {
         return memberRepository.findByRepo(repo);
     }
 
+    public List<User> getEligibleUsers(Repo repo) {
+        if (repo == null) return Collections.emptyList();
+        List<User> allUsers = userRepository.findAll();
+        Set<Long> excludedUserIds = new HashSet<>();
+        if (repo.getOwner() != null && repo.getOwner().getId() != null) {
+            excludedUserIds.add(repo.getOwner().getId());
+        }
+        List<RepositoryMember> members = memberRepository.findByRepo(repo);
+        if (members != null) {
+            for (RepositoryMember m : members) {
+                if (m.getUser() != null && m.getUser().getId() != null) {
+                    excludedUserIds.add(m.getUser().getId());
+                }
+            }
+        }
+        return allUsers.stream()
+                .filter(u -> u.getId() != null && !excludedUserIds.contains(u.getId()))
+                .toList();
+    }
+
     // Adds a user to the repository team with a specific role (CONTRIBUTOR or MAINTAINER)
     @Transactional
     public RepositoryMember addMember(Long repoId, String username, RepositoryRole role, User currentUser) {
         Repo repo = getRepoById(repoId);
-        // Only Team Lead, owner, or maintainers can add members
-        assertCanManage(repo, currentUser, "manage members of");
+        assertCanManageMembers(repo, currentUser);
 
-        User userToAdd = userRepository.findByUsername(username.trim())
-                .orElseThrow(() -> new IllegalArgumentException("User '" + username + "' not found"));
+        if (username == null || username.trim().isEmpty()) {
+            throw new IllegalArgumentException("Username cannot be empty.");
+        }
+        validateMemberRole(role);
+
+        String normalizedUsername = username.trim();
+
+        User userToAdd = userRepository.findByUsername(normalizedUsername)
+                .orElseThrow(() -> new IllegalArgumentException("User '" + normalizedUsername + "' not found"));
 
         // The owner is already permanently in the repo
         if (repo.getOwner().getId().equals(userToAdd.getId())) {
             throw new IllegalArgumentException("The owner is already a permanent member with OWNER role.");
         }
 
-        // If the user already has a membership, update their role, otherwise create a new membership
         Optional<RepositoryMember> existing = memberRepository.findByRepoAndUser(repo, userToAdd);
-        RepositoryMember member;
         if (existing.isPresent()) {
-            member = existing.get();
-            member.setRole(role);
-        } else {
-            member = new RepositoryMember(userToAdd, repo, role);
+            throw new IllegalArgumentException("User @" + normalizedUsername + " is already a member of this repository.");
         }
-        member = memberRepository.save(member);
+        RepositoryMember member = memberRepository.save(new RepositoryMember(userToAdd, repo, role));
 
         // Send a notification to the added user
         notificationService.notify(userToAdd, "Added to Repository",
@@ -149,7 +173,11 @@ public class RepoService {
     @Transactional
     public void removeMember(Long repoId, Long memberId, User currentUser) {
         Repo repo = getRepoById(repoId);
-        assertCanManage(repo, currentUser, "manage members of");
+        assertCanManageMembers(repo, currentUser);
+
+        if (memberId == null) {
+            throw new IllegalArgumentException("Membership ID cannot be empty.");
+        }
 
         RepositoryMember member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new IllegalArgumentException("Membership not found"));
@@ -165,6 +193,47 @@ public class RepoService {
         memberRepository.delete(member);
         activityLogService.log(currentUser, repo, "MEMBER_REMOVED",
                 "Removed user @" + member.getUser().getUsername() + " from repository");
+    }
+
+    @Transactional
+    public RepositoryMember updateMemberRole(Long repoId, Long memberId, RepositoryRole role, User currentUser) {
+        Repo repo = getRepoById(repoId);
+        assertCanManageMembers(repo, currentUser);
+        validateMemberRole(role);
+
+        if (memberId == null) {
+            throw new IllegalArgumentException("Membership ID cannot be empty.");
+        }
+
+        RepositoryMember member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new IllegalArgumentException("Membership not found"));
+        if (!member.getRepo().getRepoId().equals(repoId)) {
+            throw new IllegalArgumentException("Member does not belong to this repository");
+        }
+        if (member.getUser().getId().equals(repo.getOwner().getId())) {
+            throw new IllegalArgumentException("Cannot change the repository owner's role.");
+        }
+
+        member.setRole(role);
+        member = memberRepository.save(member);
+        notificationService.notify(member.getUser(), "Repository Role Updated",
+                "Your role in " + repo.getRepoName() + " was changed to " + role,
+                "MEMBERSHIP", "Repo", repo.getRepoId());
+        activityLogService.log(currentUser, repo, "MEMBER_ROLE_UPDATED",
+                "Changed @" + member.getUser().getUsername() + " role to " + role);
+        return member;
+    }
+
+    private void assertCanManageMembers(Repo repo, User user) {
+        if (user == null || user.getRole() != SystemRole.TEAM_LEAD) {
+            throw new SecurityException("Only a TEAM_LEAD may manage repository members.");
+        }
+    }
+
+    private void validateMemberRole(RepositoryRole role) {
+        if (role != RepositoryRole.CONTRIBUTOR && role != RepositoryRole.MAINTAINER) {
+            throw new IllegalArgumentException("Repository role must be CONTRIBUTOR or MAINTAINER.");
+        }
     }
 
     public boolean canManageRepo(Repo repo, User user) {

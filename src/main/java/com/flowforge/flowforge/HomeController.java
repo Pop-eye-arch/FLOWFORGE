@@ -12,9 +12,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Controller
 public class HomeController {
@@ -212,14 +214,33 @@ public class HomeController {
 
             // Map each repo to its member list so the template can show collaborators
             Map<Long, List<RepositoryMember>> repoMembers = new HashMap<>();
+            Map<Long, List<User>> eligibleUsers = new HashMap<>();
             for (Repo r : repos) {
-                repoMembers.put(r.getRepoId(), repoService.getMembers(r));
+                List<RepositoryMember> members = repoService.getMembers(r);
+                repoMembers.put(r.getRepoId(), members != null ? members : Collections.emptyList());
+
+                Set<Long> excludedUserIds = new HashSet<>();
+                if (r.getOwner() != null && r.getOwner().getId() != null) {
+                    excludedUserIds.add(r.getOwner().getId());
+                }
+                if (members != null) {
+                    for (RepositoryMember m : members) {
+                        if (m.getUser() != null && m.getUser().getId() != null) {
+                            excludedUserIds.add(m.getUser().getId());
+                        }
+                    }
+                }
+                List<User> eligible = allUsers.stream()
+                        .filter(u -> u.getId() != null && !excludedUserIds.contains(u.getId()))
+                        .toList();
+                eligibleUsers.put(r.getRepoId(), eligible);
             }
 
             model.addAttribute("currentUser", user);
             model.addAttribute("repos", repos);
             model.addAttribute("allUsers", allUsers);
             model.addAttribute("repoMembers", repoMembers);
+            model.addAttribute("eligibleUsers", eligibleUsers);
         }
         return "Repo-Management";
     }
@@ -274,15 +295,34 @@ public class HomeController {
     @PostMapping("/repos/{id}/members/add")
     public String addRepoMember(@PathVariable Long id,
                                 @RequestParam String username,
-                                @RequestParam RepositoryRole role,
+                                @RequestParam(required = false) RepositoryRole role,
                                 HttpSession session,
                                 RedirectAttributes ra) {
         User user = getCurrentUser(session);
         if (user == null) return "redirect:/login";
 
         try {
-            repoService.addMember(id, username, role, user);
-            ra.addFlashAttribute("successMessage", "User @" + username + " added as " + role + ".");
+            RepositoryRole assignedRole = role != null ? role : RepositoryRole.CONTRIBUTOR;
+            repoService.addMember(id, username, assignedRole, user);
+            ra.addFlashAttribute("successMessage", "User @" + username.trim() + " added as " + assignedRole + ".");
+        } catch (Exception e) {
+            ra.addFlashAttribute("errorMessage", e.getMessage());
+        }
+        return "redirect:/repos";
+    }
+
+    @PostMapping("/repos/{id}/members/{memberId}/role")
+    public String updateRepoMemberRole(@PathVariable Long id,
+                                       @PathVariable Long memberId,
+                                       @RequestParam(required = false) RepositoryRole role,
+                                       HttpSession session,
+                                       RedirectAttributes ra) {
+        User user = getCurrentUser(session);
+        if (user == null) return "redirect:/login";
+
+        try {
+            repoService.updateMemberRole(id, memberId, role, user);
+            ra.addFlashAttribute("successMessage", "Member role updated to " + role + ".");
         } catch (Exception e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
         }
@@ -299,7 +339,7 @@ public class HomeController {
 
         try {
             repoService.removeMember(id, memberId, user);
-            ra.addFlashAttribute("successMessage", "Member removed.");
+            ra.addFlashAttribute("successMessage", "Collaborator removed from repository.");
         } catch (Exception e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
         }

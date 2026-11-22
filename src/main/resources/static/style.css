@@ -764,3 +764,44 @@ td .mono, td code { white-space: nowrap; }
 @media (max-width: 800px) {
     .hero-split { grid-template-columns: 1fr; gap: 2rem; padding: 2rem 0; }
 }
+
+/* ==========================================================
+   Repository Member Management styling
+   ========================================================== */
+.collaborator-actions {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.member-role-select {
+    width: 155px;
+    min-width: 145px;
+    font-size: 0.82rem;
+    padding: 0.32rem 0.5rem;
+}
+
+.member-add-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+    .repo-management-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .member-add-row > * {
+        width: 100% !important;
+        flex: 1 1 100% !important;
+    }
+    .collaborator-actions {
+        justify-content: flex-start;
+    }
+}

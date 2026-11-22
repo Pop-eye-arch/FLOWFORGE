@@ -5,6 +5,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
+import com.flowforge.flowforge.model.SystemRole;
+import com.flowforge.flowforge.model.User;
+import com.flowforge.flowforge.repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -20,11 +24,24 @@ public class WebFlowIntegrationTest {
     @Autowired
     private WebApplicationContext webApplicationContext;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        if (userRepository.findByUsername("teamlead").isEmpty()) {
+            userRepository.save(new User(
+                    "teamlead",
+                    "teamlead@flowforge.dev",
+                    passwordEncoder.encode("Password123!"),
+                    SystemRole.TEAM_LEAD));
+        }
     }
 
     @Test
